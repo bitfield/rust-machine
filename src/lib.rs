@@ -7,7 +7,7 @@ pub struct Cpu {
     /// Contents of the computer's memory.
     pub mem: [usize; 65536],
     /// Program counter.
-    pub pc: usize,
+    pub pc: u16,
 }
 
 impl Default for Cpu {
@@ -23,7 +23,8 @@ impl Default for Cpu {
 impl Cpu {
     /// Fetches and executes the next instruction from memory.
     pub fn step(&mut self) {
-        let opcode = self.mem.get(self.pc).copied().unwrap_or_default();
+        let address = usize::from(self.pc);
+        let opcode = self.mem.get(address).copied().unwrap_or_default();
         self.pc = self.pc.wrapping_add(1);
         match opcode {
             48 => {
@@ -85,5 +86,13 @@ mod tests {
         cpu.mem[0] = 64; // `dec a`
         cpu.step();
         assert_eq!(cpu.a, 255, "wrong A after `dec a` below 0");
+    }
+
+    #[test]
+    fn pc_goes_from_65535_to_0() {
+        let mut cpu = Cpu::default();
+        cpu.pc = 65535;
+        cpu.step();
+        assert_eq!(cpu.pc, 0, "wrong PC after 65535");
     }
 }
