@@ -3,7 +3,7 @@
 #[derive(Debug)]
 pub struct Cpu {
     /// Register A.
-    pub a: usize,
+    pub a: u8,
     /// Contents of the computer's memory.
     pub mem: [usize; 65536],
     /// Program counter.
@@ -60,5 +60,14 @@ mod tests {
         cpu.mem[0] = 48; // `inc a`
         cpu.step();
         assert_eq!(cpu.a, 1, "wrong A after `inc a`");
+    }
+
+    #[test]
+    fn a_goes_from_255_to_0() {
+        let mut cpu = Cpu::default();
+        cpu.a = 255;
+        cpu.mem[0] = 48; // `inc a`
+        cpu.step();
+        assert_eq!(cpu.a, 0, "wrong A after `inc a` past 255");
     }
 }
