@@ -21,12 +21,23 @@ impl Default for Cpu {
 }
 
 impl Cpu {
+    /// Runs the CPU until halted.
+    pub fn run(&mut self) {
+        while self.step() {}
+    }
+
     /// Fetches and executes the next instruction from memory.
-    pub fn step(&mut self) {
+    ///
+    /// Returns `false` if that instruction was `halt`, or `true` otherwise.
+    pub fn step(&mut self) -> bool {
         let address = usize::from(self.pc);
         let opcode = self.mem.get(address).copied().unwrap_or_default();
         self.pc = self.pc.wrapping_add(1);
         match opcode {
+            0 => {
+                // `halt`
+                return false;
+            }
             48 => {
                 // `inc a`
                 self.a = self.a.wrapping_add(1);
@@ -37,6 +48,7 @@ impl Cpu {
             }
             _ => {}
         }
+        true
     }
 }
 
@@ -101,5 +113,15 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.mem[0] = 0_u8;
         assert_eq!(cpu.mem[0], 0, "wrong memory contents");
+    }
+
+    #[test]
+    fn run_runs_until_halted() {
+        let mut cpu = Cpu::default();
+        cpu.mem[0] = 48; // `inc a`
+        cpu.mem[1] = 0; // `halt`
+        cpu.run();
+        assert_eq!(cpu.a, 1, "wrong A after `inc a`");
+        assert_eq!(cpu.pc, 2, "wrong PC after run()");
     }
 }
