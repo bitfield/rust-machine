@@ -5,7 +5,7 @@ pub struct Cpu {
     /// Register A.
     pub a: u8,
     /// Contents of the computer's memory.
-    pub mem: [usize; 65536],
+    pub mem: [u8; 65536],
     /// Program counter.
     pub pc: u16,
 }
@@ -94,5 +94,12 @@ mod tests {
         cpu.pc = 65535;
         cpu.step();
         assert_eq!(cpu.pc, 0, "wrong PC after 65535");
+    }
+
+    #[test]
+    fn memory_is_bytes() {
+        let mut cpu = Cpu::default();
+        cpu.mem[0] = 0_u8;
+        assert_eq!(cpu.mem[0], 0, "wrong memory contents");
     }
 }
