@@ -8,6 +8,7 @@ pub const HALT: u8 = 0;
 pub const INC_A: u8 = 48;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
+pub const TRAP: u8 = 249;
 
 /// Represents the state of the CPU.
 #[expect(clippy::min_ident_chars, reason = "some regs have single-letter names")]
@@ -103,6 +104,12 @@ impl Cpu {
                 let operand = self.fetch();
                 self.a = operand;
                 self.update_zero(self.a);
+            }
+            TRAP => {
+                let operand = self.fetch();
+                if operand == 32 {
+                    print!("{}", char::from(self.a));
+                }
             }
             _ => {}
         }
