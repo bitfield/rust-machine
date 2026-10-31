@@ -25,6 +25,10 @@ fn main() -> Result<()> {
         );
         stdout().flush()?;
         stdin().read_line(&mut buffer)?;
-        cpu.step();
+        if buffer.trim() == "g" {
+            cpu.run();
+        } else {
+            cpu.step();
+        }
     }
 }
