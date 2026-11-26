@@ -2,11 +2,11 @@ use anyhow::Result;
 
 use std::io::{Write as _, stdin, stdout};
 
-use r8::{BEQ, Cpu, DEC_A, HALT, JMP, LD_A};
+use r8::{Cpu, HALT, LD_A, TRAP};
 
 fn main() -> Result<()> {
     let mut cpu = Cpu::default();
-    cpu.load_program(&[LD_A, 10, DEC_A, BEQ, 3, JMP, 2, 0, HALT])?;
+    cpu.load_program(&[LD_A, 65, TRAP, 32, HALT])?;
     let mut buffer = String::new();
     println!("  PC  A Z NEXT");
     loop {
