@@ -2,15 +2,13 @@ use anyhow::Result;
 
 use std::io::{Write as _, stdin, stdout};
 
-use r8::{BEQ, CMP_A, Cpu, HALT, INC_A, JMP, LD_A, TRAP};
+use r8::{Cpu, HALT, LD_A, LD_B};
 
 fn main() -> Result<()> {
     let mut cpu = Cpu::default();
-    cpu.load_program(&[
-        LD_A, 65, TRAP, 32, CMP_A, 90, BEQ, 4, INC_A, JMP, 2, 1, HALT,
-    ])?;
+    cpu.load_program(&[LD_A, 65, LD_B, 10, HALT])?;
     let mut buffer = String::new();
-    println!("  PC  A Z NEXT");
+    println!("  PC  A  B Z NEXT");
     loop {
         let opcode = cpu
             .mem
@@ -18,9 +16,10 @@ fn main() -> Result<()> {
             .copied()
             .unwrap_or_default();
         print!(
-            "{:04} {:02} {}  {opcode:3} >",
+            "{:04} {:02} {:02} {}  {opcode:3} >",
             cpu.pc,
             cpu.a,
+            cpu.b,
             u8::from(cpu.zero)
         );
         stdout().flush()?;
