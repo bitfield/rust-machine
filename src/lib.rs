@@ -14,6 +14,9 @@ pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
 pub const TRAP: u8 = 249;
 
+pub const REG_A: u8 = 0;
+pub const REG_B: u8 = 1;
+
 /// Represents the state of the CPU.
 #[expect(clippy::min_ident_chars, reason = "some regs have single-letter names")]
 #[derive(Debug)]
@@ -70,6 +73,15 @@ impl Cpu {
         while self.step() {}
     }
 
+    /// Sets `reg` to `value`.
+    pub fn set_register(&mut self, reg: u8, value: u8) {
+        match reg {
+            REG_A => self.a = value,
+            REG_B => self.b = value,
+            _ => unreachable!("invalid register ID {reg}"),
+        }
+    }
+
     /// Fetches and executes the next instruction from memory.
     ///
     /// Returns `false` if that instruction was `halt`, or `true` otherwise.
@@ -120,13 +132,13 @@ impl Cpu {
             }
             LD_A => {
                 let operand = self.fetch();
-                self.a = operand;
-                self.update_zero(self.a);
+                self.set_register(REG_A, operand);
+                self.update_zero(operand);
             }
             LD_B => {
                 let operand = self.fetch();
-                self.b = operand;
-                self.update_zero(self.b);
+                self.set_register(REG_B, operand);
+                self.update_zero(operand);
             }
             TRAP => {
                 let operand = self.fetch();
@@ -333,5 +345,14 @@ mod tests {
         cpu.load_program(&[LD_A, 0, CMP_A, 1, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, false, "zero not cleared");
+    }
+
+    #[test]
+    fn set_register_fn_sets_register_to_given_value() {
+        let mut cpu = Cpu::default();
+        cpu.set_register(REG_A, 1);
+        assert_eq!(cpu.a, 1, "wrong A");
+        cpu.set_register(REG_B, 2);
+        assert_eq!(cpu.b, 2, "wrong B");
     }
 }
