@@ -1,6 +1,7 @@
 use anyhow::{Context as _, Result};
 
 pub const ADD_A: u8 = 80;
+pub const ADD_B: u8 = 81;
 pub const BEQ: u8 = 241;
 pub const BRA: u8 = 240;
 pub const CMP_A: u8 = 112;
@@ -54,6 +55,15 @@ impl Cpu {
         value
     }
 
+    /// Gets the value of `reg`.
+    pub fn get_register(&mut self, reg: u8) -> u8 {
+        match reg {
+            REG_A => self.a,
+            REG_B => self.b,
+            _ => unreachable!("invalid register ID {reg}"),
+        }
+    }
+
     /// Loads `program` into memory and sets PC to the start address.
     ///
     /// # Errors
@@ -90,8 +100,17 @@ impl Cpu {
         match opcode {
             ADD_A => {
                 let operand = self.fetch();
-                self.a = self.a.wrapping_add(operand);
-                self.update_zero(self.a);
+                let mut value = self.get_register(REG_A);
+                value = value.wrapping_add(operand);
+                self.set_register(REG_A, value);
+                self.update_zero(value);
+            }
+            ADD_B => {
+                let operand = self.fetch();
+                let mut value = self.get_register(REG_B);
+                value = value.wrapping_add(operand);
+                self.set_register(REG_B, value);
+                self.update_zero(value);
             }
             BEQ => {
                 let displacement = self.fetch();
@@ -279,14 +298,15 @@ mod tests {
     }
 
     #[test]
-    fn add_adds_to_accumulator() {
+    fn add_adds_to_register() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[ADD_A, 2, HALT]).unwrap();
+        cpu.load_program(&[ADD_A, 2, ADD_B, 2, HALT]).unwrap();
         cpu.a = 1;
         cpu.zero = true;
         cpu.run();
-        assert_eq!(cpu.a, 3, "wrong A after `add a`");
-        assert_eq!(cpu.pc, 259, "wrong PC after run()");
+        assert_eq!(cpu.a, 3, "wrong A");
+        assert_eq!(cpu.b, 2, "wrong B");
+        assert_eq!(cpu.pc, 261, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
     }
 
@@ -354,5 +374,14 @@ mod tests {
         assert_eq!(cpu.a, 1, "wrong A");
         cpu.set_register(REG_B, 2);
         assert_eq!(cpu.b, 2, "wrong B");
+    }
+
+    #[test]
+    fn get_register_fn_returns_given_register_value() {
+        let mut cpu = Cpu::default();
+        cpu.a = 1;
+        assert_eq!(cpu.get_register(REG_A), 1, "wrong A");
+        cpu.b = 2;
+        assert_eq!(cpu.get_register(REG_B), 2, "wrong B");
     }
 }
