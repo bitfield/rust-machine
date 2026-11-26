@@ -9,6 +9,7 @@ pub const HALT: u8 = 0;
 pub const INC_A: u8 = 48;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
+pub const LD_B: u8 = 17;
 pub const TRAP: u8 = 249;
 
 /// Represents the state of the CPU.
@@ -17,6 +18,8 @@ pub const TRAP: u8 = 249;
 pub struct Cpu {
     /// Register A.
     pub a: u8,
+    /// Register B.
+    pub b: u8,
     /// Contents of the computer's memory.
     pub mem: [u8; 65536],
     /// Program counter.
@@ -29,6 +32,7 @@ impl Default for Cpu {
     fn default() -> Self {
         Self {
             a: 0,
+            b: 0,
             mem: [0; 65536],
             pc: 0,
             zero: false,
@@ -109,6 +113,11 @@ impl Cpu {
                 self.a = operand;
                 self.update_zero(self.a);
             }
+            LD_B => {
+                let operand = self.fetch();
+                self.b = operand;
+                self.update_zero(self.b);
+            }
             TRAP => {
                 let operand = self.fetch();
                 if operand == 32 {
@@ -135,6 +144,7 @@ mod tests {
     fn default_correctly_initialises_cpu() {
         let cpu = Cpu::default();
         assert_eq!(cpu.a, 0, "wrong initial A");
+        assert_eq!(cpu.b, 0, "wrong initial B");
         assert_eq!(cpu.pc, 0, "wrong initial PC");
         assert_eq!(cpu.zero, false, "wrong initial zero flag");
         assert_eq!(*cpu.mem.first().unwrap(), 0, "wrong memory contents");
@@ -218,10 +228,11 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.a = 10;
         cpu.zero = true;
-        cpu.load_program(&[LD_A, 5, HALT]).unwrap();
+        cpu.load_program(&[LD_A, 5, LD_B, 6, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.a, 5, "wrong A after `ld a`");
-        assert_eq!(cpu.pc, 259, "wrong PC after run()");
+        assert_eq!(cpu.b, 6, "wrong B after `ld b`");
+        assert_eq!(cpu.pc, 261, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
     }
 
@@ -230,6 +241,10 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.load_program(&[LD_A, 0, HALT]).unwrap();
         cpu.a = 10;
+        cpu.run();
+        assert_eq!(cpu.zero, true, "zero not set");
+        cpu.zero = false;
+        cpu.load_program(&[LD_B, 0, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
     }
