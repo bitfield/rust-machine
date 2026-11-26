@@ -50,12 +50,11 @@ impl Cpu {
     ///
     /// * If the program does not fit in memory.
     pub fn load_program(&mut self, program: &[u8]) -> Result<()> {
-        let mem = self
-            .mem
-            .get_mut(0..program.len())
-            .context("program too long")?;
+        let start: usize = 256;
+        let end = start.wrapping_add(program.len());
+        let mem = self.mem.get_mut(start..end).context("program too long")?;
         mem.copy_from_slice(program);
-        self.pc = 0;
+        self.pc = 256;
         Ok(())
     }
 
@@ -206,7 +205,7 @@ mod tests {
         cpu.load_program(&[INC_A, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.a, 1, "wrong A after `inc a`");
-        assert_eq!(cpu.pc, 2, "wrong PC after run()");
+        assert_eq!(cpu.pc, 258, "wrong PC after run()");
     }
 
     #[test]
@@ -217,7 +216,7 @@ mod tests {
         cpu.load_program(&[LD_A, 5, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.a, 5, "wrong A after `ld a`");
-        assert_eq!(cpu.pc, 3, "wrong PC after run()");
+        assert_eq!(cpu.pc, 259, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
     }
 
@@ -238,7 +237,7 @@ mod tests {
         cpu.zero = true;
         cpu.run();
         assert_eq!(cpu.a, 3, "wrong A after `add a`");
-        assert_eq!(cpu.pc, 3, "wrong PC after run()");
+        assert_eq!(cpu.pc, 259, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
     }
 
@@ -264,7 +263,7 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.load_program(&[BRA, 1, HALT, HALT]).unwrap();
         cpu.run();
-        assert_eq!(cpu.pc, 4, "wrong PC");
+        assert_eq!(cpu.pc, 260, "wrong PC");
     }
 
     #[test]
@@ -272,7 +271,7 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.load_program(&[LD_A, 0, BEQ, 1, HALT, HALT]).unwrap();
         cpu.run();
-        assert_eq!(cpu.pc, 6, "wrong PC");
+        assert_eq!(cpu.pc, 262, "wrong PC");
     }
 
     #[test]
@@ -280,6 +279,6 @@ mod tests {
         let mut cpu = Cpu::default();
         cpu.load_program(&[LD_A, 1, BEQ, 1, HALT, HALT]).unwrap();
         cpu.run();
-        assert_eq!(cpu.pc, 5, "wrong PC");
+        assert_eq!(cpu.pc, 261, "wrong PC");
     }
 }
