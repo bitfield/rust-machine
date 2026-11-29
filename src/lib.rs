@@ -176,6 +176,12 @@ impl Cpu {
     }
 }
 
+/// Returns the target register ID for `opcode`.
+#[must_use]
+pub fn target(opcode: u8) -> u8 {
+    opcode & 0b0000_1111
+}
+
 #[cfg(test)]
 #[expect(clippy::unwrap_used, reason = "tests")]
 mod tests {
@@ -383,5 +389,11 @@ mod tests {
         assert_eq!(cpu.get_register(REG_A), 1, "wrong A");
         cpu.b = 2;
         assert_eq!(cpu.get_register(REG_B), 2, "wrong B");
+    }
+
+    #[test]
+    fn target_fn_returns_target_register_for_opcode() {
+        assert_eq!(target(ADD_A), REG_A, "wrong target for A");
+        assert_eq!(target(ADD_B), REG_B, "wrong target for B");
     }
 }
