@@ -5,6 +5,7 @@ pub const ADD_B: u8 = 81;
 pub const BEQ: u8 = 241;
 pub const BRA: u8 = 240;
 pub const CMP_A: u8 = 112;
+pub const CMP_B: u8 = 113;
 pub const DEC_A: u8 = 64;
 pub const DEC_B: u8 = 65;
 pub const HALT: u8 = 0;
@@ -116,26 +117,23 @@ impl Cpu {
                 let displacement = self.fetch();
                 self.pc = self.pc.wrapping_add(u16::from(displacement));
             }
-            CMP_A => {
+            CMP_A | CMP_B => {
                 let operand = self.fetch();
-                self.zero = self.a == operand;
+                let value = self.get_register(target);
+                self.zero = value == operand;
             }
-            DEC_A => {
-                self.a = self.a.wrapping_sub(1);
-                self.update_zero(self.a);
-            }
-            DEC_B => {
-                self.b = self.b.wrapping_sub(1);
-                self.update_zero(self.b);
+            DEC_A | DEC_B => {
+                let mut value = self.get_register(target);
+                value = value.wrapping_sub(1);
+                self.set_register(target, value);
+                self.update_zero(value);
             }
             HALT => return false,
-            INC_A => {
-                self.a = self.a.wrapping_add(1);
-                self.update_zero(self.a);
-            }
-            INC_B => {
-                self.b = self.b.wrapping_add(1);
-                self.update_zero(self.b);
+            INC_A | INC_B => {
+                let mut value = self.get_register(target);
+                value = value.wrapping_add(1);
+                self.set_register(target, value);
+                self.update_zero(value);
             }
             JMP => {
                 let addr_lo = self.fetch();
@@ -143,14 +141,9 @@ impl Cpu {
                 let addr = u16::from_le_bytes([addr_lo, addr_hi]);
                 self.pc = addr;
             }
-            LD_A => {
+            LD_A | LD_B => {
                 let operand = self.fetch();
-                self.set_register(REG_A, operand);
-                self.update_zero(operand);
-            }
-            LD_B => {
-                let operand = self.fetch();
-                self.set_register(REG_B, operand);
+                self.set_register(target, operand);
                 self.update_zero(operand);
             }
             TRAP => {
