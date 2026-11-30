@@ -97,19 +97,13 @@ impl Cpu {
     /// Returns `false` if that instruction was `halt`, or `true` otherwise.
     pub fn step(&mut self) -> bool {
         let opcode = self.fetch();
+        let target = target(opcode);
         match opcode {
-            ADD_A => {
+            ADD_A | ADD_B => {
                 let operand = self.fetch();
-                let mut value = self.get_register(REG_A);
+                let mut value = self.get_register(target);
                 value = value.wrapping_add(operand);
-                self.set_register(REG_A, value);
-                self.update_zero(value);
-            }
-            ADD_B => {
-                let operand = self.fetch();
-                let mut value = self.get_register(REG_B);
-                value = value.wrapping_add(operand);
-                self.set_register(REG_B, value);
+                self.set_register(target, value);
                 self.update_zero(value);
             }
             BEQ => {
