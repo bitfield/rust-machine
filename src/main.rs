@@ -23,7 +23,7 @@ fn main() -> Result<()> {
             .copied()
             .unwrap_or_default();
         print!(
-            "{:04} {:02} {:02} {}  {opcode:3} >",
+            "{:04X} {:02X} {:02X} {}   {opcode:02X} >",
             cpu.pc,
             cpu.a,
             cpu.b,
