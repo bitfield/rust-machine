@@ -1,12 +1,19 @@
-use anyhow::Result;
+use anyhow::{Context as _, Result};
 
-use std::io::{Write as _, stdin, stdout};
+use std::{
+    env, fs,
+    io::{Write as _, stdin, stdout},
+};
 
-use r8::{BEQ, Cpu, DEC_B, HALT, JMP, LD_A, LD_B, TRAP};
+use r8::Cpu;
+
+const USAGE: &str = "Usage: r8 FILE";
 
 fn main() -> Result<()> {
+    let path = env::args().nth(1).context(USAGE)?;
+    let program = fs::read(&path).context(path)?;
     let mut cpu = Cpu::default();
-    cpu.load_program(&[LD_A, 65, LD_B, 10, TRAP, 32, DEC_B, BEQ, 3, JMP, 4, 0, HALT])?;
+    cpu.load_program(&program)?;
     let mut buffer = String::new();
     println!("  PC  A  B Z NEXT");
     loop {
