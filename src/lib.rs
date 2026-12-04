@@ -3,6 +3,7 @@ use anyhow::{Context as _, Result};
 pub const ADD_A: u8 = 80;
 pub const ADD_B: u8 = 81;
 pub const BEQ: u8 = 241;
+pub const BNE: u8 = 0xF2;
 pub const BRA: u8 = 240;
 pub const CMP_A: u8 = 112;
 pub const CMP_B: u8 = 113;
@@ -113,6 +114,12 @@ impl Cpu {
                     self.pc = self.pc.wrapping_add(u16::from(displacement));
                 }
             }
+            BNE => {
+                let displacement = self.fetch();
+                if !self.zero {
+                    self.pc = self.pc.wrapping_add(u16::from(displacement));
+                }
+            }
             BRA => {
                 let displacement = self.fetch();
                 self.pc = self.pc.wrapping_add(u16::from(displacement));
@@ -173,6 +180,16 @@ pub fn target(opcode: u8) -> u8 {
 #[expect(clippy::unwrap_used, reason = "tests")]
 mod tests {
     use super::*;
+
+    macro_rules! assert_eq_hex16 {
+        ( $got:expr, $want:expr, $msg:expr ) => {
+            assert_eq!(
+                $got, $want,
+                "{}: want {:#06X}, got {:#06X}",
+                $msg, $want, $got,
+            );
+        };
+    }
 
     #[test]
     fn default_correctly_initialises_cpu() {
@@ -342,6 +359,24 @@ mod tests {
         cpu.load_program(&[LD_A, 1, BEQ, 1, HALT, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.pc, 261, "wrong PC");
+    }
+
+    #[test]
+    fn bne_takes_branch_if_zero_flag_clear() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x01, BNE, 0x01, HALT, HALT])
+            .unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0106, "wrong PC");
+    }
+
+    #[test]
+    fn bne_does_not_take_branch_if_zero_flag_set() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x00, BNE, 0x01, HALT, HALT])
+            .unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0105, "wrong PC");
     }
 
     #[test]
