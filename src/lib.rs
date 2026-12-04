@@ -49,6 +49,14 @@ impl Default for Cpu {
 }
 
 impl Cpu {
+    #[expect(clippy::as_conversions, reason = "displacement is signed")]
+    #[expect(clippy::cast_possible_wrap, reason = "ditto")]
+    #[expect(clippy::cast_sign_loss, reason = "ditto")]
+    /// Adjust PC by the signed displacement.
+    pub fn branch(&mut self, displacement: u8) {
+        self.pc = self.pc.wrapping_add(displacement as i8 as u16);
+    }
+
     /// Returns the value at PC, and increments PC.
     pub fn fetch(&mut self) -> u8 {
         let address = usize::from(self.pc);
@@ -111,18 +119,18 @@ impl Cpu {
             BEQ => {
                 let displacement = self.fetch();
                 if self.zero {
-                    self.pc = self.pc.wrapping_add(u16::from(displacement));
+                    self.branch(displacement);
                 }
             }
             BNE => {
                 let displacement = self.fetch();
                 if !self.zero {
-                    self.pc = self.pc.wrapping_add(u16::from(displacement));
+                    self.branch(displacement);
                 }
             }
             BRA => {
                 let displacement = self.fetch();
-                self.pc = self.pc.wrapping_add(u16::from(displacement));
+                self.branch(displacement);
             }
             CMP_A | CMP_B => {
                 let operand = self.fetch();
@@ -343,6 +351,15 @@ mod tests {
         cpu.load_program(&[BRA, 1, HALT, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.pc, 260, "wrong PC");
+    }
+
+    #[test]
+    fn branches_allow_negative_displacement() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[BRA, 0x01, HALT, BRA, 0xFD, HALT])
+            .unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0103, "wrong PC");
     }
 
     #[test]
