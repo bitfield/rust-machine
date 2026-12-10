@@ -15,7 +15,7 @@ fn main() -> Result<()> {
     let mut cpu = Cpu::default();
     cpu.load_program(&program)?;
     let mut buffer = String::new();
-    println!("  PC  A  B Z NEXT");
+    println!("  PC  A  B ZC NEXT");
     loop {
         let opcode = cpu
             .mem
@@ -23,11 +23,12 @@ fn main() -> Result<()> {
             .copied()
             .unwrap_or_default();
         print!(
-            "{:04X} {:02X} {:02X} {}   {opcode:02X} >",
+            "{:04X} {:02X} {:02X} {}{}   {opcode:02X} >",
             cpu.pc,
             cpu.a,
             cpu.b,
-            u8::from(cpu.zero)
+            u8::from(cpu.zero),
+            u8::from(cpu.carry)
         );
         stdout().flush()?;
         stdin().read_line(&mut buffer)?;
