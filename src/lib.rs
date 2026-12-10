@@ -28,6 +28,8 @@ pub struct Cpu {
     pub a: u8,
     /// Register B.
     pub b: u8,
+    /// Carry flag.
+    pub carry: bool,
     /// Contents of the computer's memory.
     pub mem: [u8; 65536],
     /// Program counter.
@@ -41,6 +43,7 @@ impl Default for Cpu {
         Self {
             a: 0,
             b: 0,
+            carry: false,
             mem: [0; 65536],
             pc: 0,
             zero: false,
@@ -112,7 +115,7 @@ impl Cpu {
             ADD_A | ADD_B => {
                 let operand = self.fetch();
                 let mut value = self.get_register(target);
-                value = value.wrapping_add(operand);
+                (value, self.carry) = value.overflowing_add(operand);
                 self.set_register(target, value);
                 self.update_zero(value);
             }
@@ -206,6 +209,7 @@ mod tests {
         assert_eq!(cpu.b, 0, "wrong initial B");
         assert_eq!(cpu.pc, 0, "wrong initial PC");
         assert_eq!(cpu.zero, false, "wrong initial zero flag");
+        assert_eq!(cpu.carry, false, "wrong initial carry flag");
         assert_eq!(*cpu.mem.first().unwrap(), 0, "wrong memory contents");
     }
 
@@ -321,20 +325,23 @@ mod tests {
         cpu.load_program(&[ADD_A, 2, ADD_B, 2, HALT]).unwrap();
         cpu.a = 1;
         cpu.zero = true;
+        cpu.carry = true;
         cpu.run();
         assert_eq!(cpu.a, 3, "wrong A");
         assert_eq!(cpu.b, 2, "wrong B");
         assert_eq!(cpu.pc, 261, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
+        assert_eq!(cpu.carry, false, "carry not cleared");
     }
 
     #[test]
-    fn add_sets_zero_flag() {
+    fn add_sets_zero_and_carry_flag() {
         let mut cpu = Cpu::default();
         cpu.load_program(&[ADD_A, 255, HALT]).unwrap();
         cpu.a = 1;
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
+        assert_eq!(cpu.carry, true, "carry not set");
     }
 
     #[test]
