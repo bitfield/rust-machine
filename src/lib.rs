@@ -17,6 +17,8 @@ pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
 pub const SEC: u8 = 0x03;
+pub const SUB_A: u8 = 0x60;
+pub const SUB_B: u8 = 0x61;
 pub const TRAP: u8 = 249;
 
 pub const REG_A: u8 = 0;
@@ -170,6 +172,13 @@ impl Cpu {
                 self.update_zero(operand);
             }
             SEC => self.carry = true,
+            SUB_A | SUB_B => {
+                let operand = self.fetch();
+                let mut value = self.get_register(target);
+                value = value.wrapping_sub(operand);
+                self.set_register(target, value);
+                self.update_zero(value);
+            }
             TRAP => {
                 let operand = self.fetch();
                 if operand == 32 {
@@ -197,6 +206,16 @@ pub fn target(opcode: u8) -> u8 {
 #[expect(clippy::unwrap_used, reason = "tests")]
 mod tests {
     use super::*;
+
+    macro_rules! assert_eq_hex {
+        ( $got:expr, $want:expr, $msg:expr ) => {
+            assert_eq!(
+                $got, $want,
+                "{}: want {:#04X}, got {:#04X}",
+                $msg, $want, $got,
+            );
+        };
+    }
 
     macro_rules! assert_eq_hex16 {
         ( $got:expr, $want:expr, $msg:expr ) => {
@@ -371,6 +390,27 @@ mod tests {
         cpu.run();
         assert_eq!(cpu.a, 0, "wrong A");
         assert_eq!(cpu.carry, true, "carry not set");
+    }
+
+    #[test]
+    fn sub_subtracts_from_register() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x05, SUB_A, 0x01, LD_B, 0x01, SUB_B, 0x05, HALT])
+            .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x04, "wrong A");
+        assert_eq_hex!(cpu.b, 0xFC, "wrong B");
+    }
+
+    #[test]
+    fn sub_updates_zero_flag() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x01, SUB_A, 0x01, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.zero, true, "zero not set");
+        cpu.load_program(&[LD_B, 0x00, SUB_B, 0x01, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.zero, false, "zero not cleared");
     }
 
     #[test]
