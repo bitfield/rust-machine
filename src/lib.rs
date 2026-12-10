@@ -114,10 +114,12 @@ impl Cpu {
         match opcode {
             ADD_A | ADD_B => {
                 let operand = self.fetch();
-                let mut value = self.get_register(target);
-                (value, self.carry) = value.overflowing_add(operand);
-                self.set_register(target, value);
-                self.update_zero(value);
+                let value = self.get_register(target);
+                let (tmp, carry1) = value.overflowing_add(operand);
+                let (result, carry2) = tmp.overflowing_add(u8::from(self.carry));
+                self.set_register(target, result);
+                self.update_zero(result);
+                self.carry = carry1 || carry2;
             }
             BEQ => {
                 let displacement = self.fetch();
@@ -325,7 +327,6 @@ mod tests {
         cpu.load_program(&[ADD_A, 2, ADD_B, 2, HALT]).unwrap();
         cpu.a = 1;
         cpu.zero = true;
-        cpu.carry = true;
         cpu.run();
         assert_eq!(cpu.a, 3, "wrong A");
         assert_eq!(cpu.b, 2, "wrong B");
@@ -341,6 +342,30 @@ mod tests {
         cpu.a = 1;
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
+        assert_eq!(cpu.carry, true, "carry not set");
+    }
+
+    #[test]
+    fn add_includes_carry() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x00, ADD_A, 0x01, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.a, 1, "wrong A");
+        assert_eq!(cpu.carry, false, "carry not cleared");
+        cpu.carry = true;
+        cpu.load_program(&[LD_A, 0x00, ADD_A, 0x01, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.a, 2, "wrong A");
+        assert_eq!(cpu.carry, false, "carry not cleared");
+        cpu.load_program(&[LD_A, 0xFF, ADD_A, 0x01, HALT]).unwrap();
+        cpu.carry = false;
+        cpu.run();
+        assert_eq!(cpu.a, 0, "wrong A");
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.load_program(&[LD_A, 0xFF, ADD_A, 0x00, HALT]).unwrap();
+        cpu.carry = true;
+        cpu.run();
+        assert_eq!(cpu.a, 0, "wrong A");
         assert_eq!(cpu.carry, true, "carry not set");
     }
 
