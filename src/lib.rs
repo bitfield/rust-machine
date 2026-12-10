@@ -5,6 +5,7 @@ pub const ADD_B: u8 = 81;
 pub const BEQ: u8 = 241;
 pub const BNE: u8 = 0xF2;
 pub const BRA: u8 = 240;
+pub const CLC: u8 = 0x04;
 pub const CMP_A: u8 = 112;
 pub const CMP_B: u8 = 113;
 pub const DEC_A: u8 = 64;
@@ -15,6 +16,7 @@ pub const INC_B: u8 = 49;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
+pub const SEC: u8 = 0x03;
 pub const TRAP: u8 = 249;
 
 pub const REG_A: u8 = 0;
@@ -137,6 +139,7 @@ impl Cpu {
                 let displacement = self.fetch();
                 self.branch(displacement);
             }
+            CLC => self.carry = false,
             CMP_A | CMP_B => {
                 let operand = self.fetch();
                 let value = self.get_register(target);
@@ -166,6 +169,7 @@ impl Cpu {
                 self.set_register(target, operand);
                 self.update_zero(operand);
             }
+            SEC => self.carry = true,
             TRAP => {
                 let operand = self.fetch();
                 if operand == 32 {
@@ -466,5 +470,22 @@ mod tests {
     fn target_fn_returns_target_register_for_opcode() {
         assert_eq!(target(ADD_A), REG_A, "wrong target for A");
         assert_eq!(target(ADD_B), REG_B, "wrong target for B");
+    }
+
+    #[test]
+    fn sec_sets_carry() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[SEC, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.carry, true, "carry not set");
+    }
+
+    #[test]
+    fn clc_clears_carry() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[CLC, HALT]).unwrap();
+        cpu.carry = true;
+        cpu.run();
+        assert_eq!(cpu.carry, false, "carry not cleared");
     }
 }
