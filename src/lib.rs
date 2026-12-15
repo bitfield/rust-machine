@@ -174,10 +174,11 @@ impl Cpu {
             SEC => self.carry = true,
             SUB_A | SUB_B => {
                 let operand = self.fetch();
-                let mut value = self.get_register(target);
-                value = value.wrapping_sub(operand);
-                self.set_register(target, value);
-                self.update_zero(value);
+                let value = self.get_register(target);
+                let (result, borrow) = value.overflowing_sub(operand);
+                self.set_register(target, result);
+                self.update_zero(result);
+                self.carry = !borrow;
             }
             TRAP => {
                 let operand = self.fetch();
@@ -347,13 +348,13 @@ mod tests {
     #[test]
     fn add_adds_to_register() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[ADD_A, 2, ADD_B, 2, HALT]).unwrap();
+        cpu.load_program(&[CLC, ADD_A, 2, CLC, ADD_B, 2, HALT]).unwrap();
         cpu.a = 1;
         cpu.zero = true;
         cpu.run();
         assert_eq!(cpu.a, 3, "wrong A");
         assert_eq!(cpu.b, 2, "wrong B");
-        assert_eq!(cpu.pc, 261, "wrong PC after run()");
+        assert_eq!(cpu.pc, 263, "wrong PC after run()");
         assert_eq!(cpu.zero, false, "zero not cleared");
         assert_eq!(cpu.carry, false, "carry not cleared");
     }
@@ -361,7 +362,7 @@ mod tests {
     #[test]
     fn add_sets_zero_and_carry_flag() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[ADD_A, 255, HALT]).unwrap();
+        cpu.load_program(&[CLC, ADD_A, 255, HALT]).unwrap();
         cpu.a = 1;
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
@@ -371,7 +372,7 @@ mod tests {
     #[test]
     fn add_includes_carry() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[LD_A, 0x00, ADD_A, 0x01, HALT]).unwrap();
+        cpu.load_program(&[LD_A, 0x00, CLC, ADD_A, 0x01, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.a, 1, "wrong A");
         assert_eq!(cpu.carry, false, "carry not cleared");
@@ -395,22 +396,25 @@ mod tests {
     #[test]
     fn sub_subtracts_from_register() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[LD_A, 0x05, SUB_A, 0x01, LD_B, 0x01, SUB_B, 0x05, HALT])
+        cpu.load_program(&[LD_A, 0x05, SEC, SUB_A, 0x01, LD_B, 0x01, SEC, SUB_B, 0x05, HALT])
             .unwrap();
         cpu.run();
         assert_eq_hex!(cpu.a, 0x04, "wrong A");
         assert_eq_hex!(cpu.b, 0xFC, "wrong B");
+        assert_eq!(cpu.carry, false, "carry not cleared");
     }
 
     #[test]
-    fn sub_updates_zero_flag() {
+    fn sub_updates_zero_and_carry_flags() {
         let mut cpu = Cpu::default();
-        cpu.load_program(&[LD_A, 0x01, SUB_A, 0x01, HALT]).unwrap();
+        cpu.load_program(&[LD_A, 0x01, SEC, SUB_A, 0x01, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
-        cpu.load_program(&[LD_B, 0x00, SUB_B, 0x01, HALT]).unwrap();
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.load_program(&[LD_B, 0x00, SEC, SUB_B, 0x01, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, false, "zero not cleared");
+        assert_eq!(cpu.carry, false, "carry not cleared");
     }
 
     #[test]
