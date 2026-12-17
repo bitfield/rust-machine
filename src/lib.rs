@@ -145,7 +145,9 @@ impl Cpu {
             CMP_A | CMP_B => {
                 let operand = self.fetch();
                 let value = self.get_register(target);
-                self.zero = value == operand;
+                let (result, borrow) = value.overflowing_sub(operand);
+                self.update_zero(result);
+                self.carry = !borrow;
             }
             DEC_A | DEC_B => {
                 let mut value = self.get_register(target);
@@ -499,19 +501,28 @@ mod tests {
     }
 
     #[test]
-    fn cmp_sets_zero_if_operand_equal() {
+    fn cmp_updates_zero_flag() {
         let mut cpu = Cpu::default();
         cpu.load_program(&[LD_A, 1, CMP_A, 1, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, true, "zero not set");
-    }
-
-    #[test]
-    fn cmp_clears_zero_if_operand_not_equal() {
-        let mut cpu = Cpu::default();
         cpu.load_program(&[LD_A, 0, CMP_A, 1, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.zero, false, "zero not cleared");
+    }
+
+    #[test]
+    fn cmp_updates_carry_flag() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 1, CMP_A, 0, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.load_program(&[LD_A, 1, CMP_A, 1, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.load_program(&[LD_A, 0, CMP_A, 1, HALT]).unwrap();
+        cpu.run();
+        assert_eq!(cpu.carry, false, "carry not cleared");
     }
 
     #[test]
