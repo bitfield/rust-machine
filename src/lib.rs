@@ -2,6 +2,8 @@ use anyhow::{Context as _, Result};
 
 pub const ADD_A: u8 = 80;
 pub const ADD_B: u8 = 81;
+pub const BCC: u8 = 0xF4;
+pub const BCS: u8 = 0xF3;
 pub const BEQ: u8 = 241;
 pub const BNE: u8 = 0xF2;
 pub const BRA: u8 = 240;
@@ -124,6 +126,18 @@ impl Cpu {
                 self.set_register(target, result);
                 self.update_zero(result);
                 self.carry = carry1 || carry2;
+            }
+            BCC => {
+                let displacement = self.fetch();
+                if !self.carry {
+                    self.branch(displacement);
+                }
+            }
+            BCS => {
+                let displacement = self.fetch();
+                if self.carry {
+                    self.branch(displacement);
+                }
             }
             BEQ => {
                 let displacement = self.fetch();
@@ -498,6 +512,38 @@ mod tests {
             .unwrap();
         cpu.run();
         assert_eq_hex16!(cpu.pc, 0x0105, "wrong PC");
+    }
+
+    #[test]
+    fn bcs_takes_branch_if_carry_flag_set() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[SEC, BCS, 1, HALT, HALT]).unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0105, "wrong PC");
+    }
+
+    #[test]
+    fn bcs_does_not_take_branch_if_carry_flag_clear() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[CLC, BCS, 1, HALT, HALT]).unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0104, "wrong PC");
+    }
+
+    #[test]
+    fn bcc_takes_branch_if_carry_flag_clear() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[CLC, BCC, 0x01, HALT, HALT]).unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0105, "wrong PC");
+    }
+
+    #[test]
+    fn bcc_does_not_take_branch_if_carry_flag_set() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[SEC, BCC, 0x01, HALT, HALT]).unwrap();
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0104, "wrong PC");
     }
 
     #[test]
