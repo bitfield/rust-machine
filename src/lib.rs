@@ -2,6 +2,8 @@ use anyhow::{Context as _, Result};
 
 pub const ADD_A: u8 = 80;
 pub const ADD_B: u8 = 81;
+pub const AND_A: u8 = 0x80;
+pub const AND_B: u8 = 0x81;
 pub const BCC: u8 = 0xF4;
 pub const BCS: u8 = 0xF3;
 pub const BEQ: u8 = 241;
@@ -126,6 +128,12 @@ impl Cpu {
                 self.set_register(target, result);
                 self.update_zero(result);
                 self.carry = carry1 || carry2;
+            }
+            AND_A | AND_B => {
+                let operand = self.fetch();
+                let value = self.get_register(target) & operand;
+                self.set_register(target, value);
+                self.update_zero(value);
             }
             BCC => {
                 let displacement = self.fetch();
@@ -610,5 +618,19 @@ mod tests {
         cpu.carry = true;
         cpu.run();
         assert_eq!(cpu.carry, false, "carry not cleared");
+    }
+
+    #[test]
+    fn and_masks_register() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[
+            LD_A, 0xF4, AND_A, 0x0F, LD_B, 0xC1, CMP_B, 0xC1, // Z=1
+            AND_B, 0x8F, HALT,
+        ])
+        .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x04, "wrong A");
+        assert_eq_hex!(cpu.b, 0x81, "wrong B");
+        assert_eq!(cpu.zero, false, "zero not cleared");
     }
 }
