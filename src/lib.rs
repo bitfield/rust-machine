@@ -20,6 +20,7 @@ pub const INC_B: u8 = 49;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
+pub const LSR: u8 = 0xC2;
 pub const SEC: u8 = 0x03;
 pub const SUB_A: u8 = 0x60;
 pub const SUB_B: u8 = 0x61;
@@ -116,6 +117,7 @@ impl Cpu {
     /// Fetches and executes the next instruction from memory.
     ///
     /// Returns `false` if that instruction was `halt`, or `true` otherwise.
+    #[expect(clippy::too_many_lines, reason = "just enough lines")]
     pub fn step(&mut self) -> bool {
         let opcode = self.fetch();
         let target = get_target(opcode);
@@ -194,6 +196,15 @@ impl Cpu {
                 let operand = self.fetch();
                 self.set_register(target, operand);
                 self.update_zero(operand);
+            }
+            LSR => {
+                let operand = self.fetch();
+                let target = get_target(operand);
+                let shift = (operand >> 4).clamp(1, 8);
+                let mut value = self.get_register(target);
+                value = value.unbounded_shr(u32::from(shift));
+                self.set_register(target, value);
+                self.update_zero(value);
             }
             SEC => self.carry = true,
             SUB_A | SUB_B => {
@@ -632,5 +643,31 @@ mod tests {
         assert_eq_hex!(cpu.a, 0x04, "wrong A");
         assert_eq_hex!(cpu.b, 0x81, "wrong B");
         assert_eq!(cpu.zero, false, "zero not cleared");
+    }
+
+    #[test]
+    fn lsr_shifts_register() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[
+            LD_A, 0xFF, LSR, 0x10, // lsr a, 0x01
+            LD_B, 0x80, LSR, 0x21, // lsr b, 0x02
+            HALT,
+        ])
+        .unwrap();
+        cpu.zero = true;
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x7F, "wrong A");
+        assert_eq_hex!(cpu.b, 0x20, "wrong B");
+        assert_eq!(cpu.zero, false, "zero not cleared");
+        cpu.load_program(&[
+            LD_A, 0x02, LSR, 0x00, // lsr a, 0x00
+            LD_B, 0x80, LSR, 0xF1, // lsr b, 0x0F
+            HALT,
+        ])
+        .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x01, "wrong A");
+        assert_eq_hex!(cpu.b, 0x00, "wrong B");
+        assert_eq!(cpu.zero, true, "zero not set");
     }
 }
