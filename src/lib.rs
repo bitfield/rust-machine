@@ -20,6 +20,7 @@ pub const INC_B: u8 = 49;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
+pub const LD_R1R2: u8 = 0x1E;
 pub const LSR: u8 = 0xC2;
 pub const SEC: u8 = 0x03;
 pub const SUB_A: u8 = 0x60;
@@ -196,6 +197,13 @@ impl Cpu {
                 let operand = self.fetch();
                 self.set_register(target, operand);
                 self.update_zero(operand);
+            }
+            LD_R1R2 => {
+                let operand = self.fetch();
+                let target = get_target(operand);
+                let value = self.get_register(operand >> 4);
+                self.set_register(target, value);
+                self.update_zero(value);
             }
             LSR => {
                 let operand = self.fetch();
@@ -378,6 +386,27 @@ mod tests {
         cpu.zero = false;
         cpu.load_program(&[LD_B, 0, HALT]).unwrap();
         cpu.run();
+        assert_eq!(cpu.zero, true, "zero not set");
+    }
+
+    #[test]
+    fn ld_r1r2_loads_register_from_register() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[
+            LD_A, 0xFF, LD_R1R2, 0x01, // ld b, a
+            HALT,
+        ])
+        .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.b, 0xFF, "wrong B");
+        cpu.load_program(&[
+            LD_B, 0x00, LD_A, 0x01, // Z=0
+            LD_R1R2, 0x10, // ld a, b
+            HALT,
+        ])
+        .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x00, "wrong A");
         assert_eq!(cpu.zero, true, "zero not set");
     }
 
