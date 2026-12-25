@@ -20,6 +20,8 @@ pub const INC_B: u8 = 49;
 pub const JMP: u8 = 247;
 pub const LD_A: u8 = 16;
 pub const LD_B: u8 = 17;
+pub const LD_NN_A: u8 = 0x20;
+pub const LD_NN_B: u8 = 0x21;
 pub const LD_R1R2: u8 = 0x1E;
 pub const LSR: u8 = 0xC2;
 pub const SEC: u8 = 0x03;
@@ -78,6 +80,13 @@ impl Cpu {
         value
     }
 
+    /// Returns the 16-bit value at PC, and double-increments PC.
+    pub fn fetch16(&mut self) -> u16 {
+        let lo = self.fetch();
+        let hi = self.fetch();
+        u16::from_le_bytes([lo, hi])
+    }
+
     /// Gets the value of `reg`.
     pub fn get_register(&mut self, reg: u8) -> u8 {
         match reg {
@@ -118,6 +127,10 @@ impl Cpu {
     /// Fetches and executes the next instruction from memory.
     ///
     /// Returns `false` if that instruction was `halt`, or `true` otherwise.
+    /// 
+    /// # Panics
+    /// 
+    /// * If an out-of-range memory address is referenced.
     #[expect(clippy::too_many_lines, reason = "just enough lines")]
     pub fn step(&mut self) -> bool {
         let opcode = self.fetch();
@@ -188,15 +201,21 @@ impl Cpu {
                 self.update_zero(value);
             }
             JMP => {
-                let addr_lo = self.fetch();
-                let addr_hi = self.fetch();
-                let addr = u16::from_le_bytes([addr_lo, addr_hi]);
-                self.pc = addr;
+                self.pc = self.fetch16();
             }
             LD_A | LD_B => {
                 let operand = self.fetch();
                 self.set_register(target, operand);
                 self.update_zero(operand);
+            }
+            LD_NN_A | LD_NN_B => {
+                let addr = self.fetch16();
+                let value = self.get_register(target);
+                let loc = self
+                    .mem
+                    .get_mut(usize::from(addr))
+                    .expect("address out of range");
+                *loc = value;
             }
             LD_R1R2 => {
                 let operand = self.fetch();
@@ -408,6 +427,20 @@ mod tests {
         cpu.run();
         assert_eq_hex!(cpu.a, 0x00, "wrong A");
         assert_eq!(cpu.zero, true, "zero not set");
+    }
+
+    #[test]
+    fn store_register_stores_register_to_address() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[
+            LD_A, 0x88, LD_NN_A, 0xFF, 0xBF, // ld 0xBFFF, a
+            LD_B, 0x42, LD_NN_B, 0xFE, 0xBF, // ld 0xBFFF, a
+            HALT,
+        ])
+        .unwrap();
+        cpu.run();
+        assert_eq_hex!(cpu.mem[0xBFFF], 0x88, "wrong [0xBFFF]");
+        assert_eq_hex!(cpu.mem[0xBFFE], 0x42, "wrong [0xBFFE]");
     }
 
     #[test]
