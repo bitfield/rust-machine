@@ -24,6 +24,8 @@ pub const LD_NN_A: u8 = 0x20;
 pub const LD_NN_B: u8 = 0x21;
 pub const LD_R1R2: u8 = 0x1E;
 pub const LSR: u8 = 0xC2;
+pub const POP_A: u8 = 0xE0;
+pub const POP_B: u8 = 0xE1;
 pub const PUSH_A: u8 = 0xD0;
 pub const PUSH_B: u8 = 0xD1;
 pub const SEC: u8 = 0x03;
@@ -230,6 +232,12 @@ impl Cpu {
                 self.set_register(target, value);
                 self.update_zero(value);
             }
+            POP_A | POP_B => {
+                self.sp = self.sp.wrapping_add(1);
+                let addr = self.sp;
+                let value = self.mem.get(usize::from(addr)).copied().unwrap_or_default();
+                self.set_register(target, value);
+            }
             PUSH_A | PUSH_B => {
                 let value = self.get_register(target);
                 self.store(self.sp, value);
@@ -268,7 +276,7 @@ impl Cpu {
             .expect("address out of range");
         *loc = value;
     }
-    
+
     /// Sets or clears the zero flag based on `value`.
     pub fn update_zero(&mut self, value: u8) {
         self.zero = value == 0;
@@ -758,5 +766,18 @@ mod tests {
         assert_eq_hex!(cpu.mem[0x01FF], 0x42, "wrong [0x01FF]");
         assert_eq_hex!(cpu.mem[0x01FE], 0x99, "wrong [0x01FE]");
         assert_eq_hex16!(cpu.sp, 0x01FD, "wrong SP");
+    }
+
+    #[test]
+    fn pop_increments_sp_and_loads_register_from_address_in_sp() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[POP_A, POP_B, HALT]).unwrap();
+        cpu.store(0x01FF, 0x42);
+        cpu.store(0x01FE, 0x99);
+        cpu.sp = 0x01FD;
+        cpu.run();
+        assert_eq_hex!(cpu.a, 0x99, "wrong A");
+        assert_eq_hex!(cpu.b, 0x42, "wrong B");
+        assert_eq_hex16!(cpu.sp, 0x01FF, "wrong SP");
     }
 }
