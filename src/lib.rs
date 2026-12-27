@@ -24,6 +24,8 @@ pub const LD_NN_A: u8 = 0x20;
 pub const LD_NN_B: u8 = 0x21;
 pub const LD_R1R2: u8 = 0x1E;
 pub const LSR: u8 = 0xC2;
+pub const PUSH_A: u8 = 0xD0;
+pub const PUSH_B: u8 = 0xD1;
 pub const SEC: u8 = 0x03;
 pub const SUB_A: u8 = 0x60;
 pub const SUB_B: u8 = 0x61;
@@ -46,6 +48,8 @@ pub struct Cpu {
     pub mem: [u8; 65536],
     /// Program counter.
     pub pc: u16,
+    /// Stack pointer.
+    pub sp: u16,
     /// Zero flag.
     pub zero: bool,
 }
@@ -58,6 +62,7 @@ impl Default for Cpu {
             carry: false,
             mem: [0; 65536],
             pc: 0,
+            sp: 0,
             zero: false,
         }
     }
@@ -127,10 +132,6 @@ impl Cpu {
     /// Fetches and executes the next instruction from memory.
     ///
     /// Returns `false` if that instruction was `halt`, or `true` otherwise.
-    /// 
-    /// # Panics
-    /// 
-    /// * If an out-of-range memory address is referenced.
     #[expect(clippy::too_many_lines, reason = "just enough lines")]
     pub fn step(&mut self) -> bool {
         let opcode = self.fetch();
@@ -211,11 +212,7 @@ impl Cpu {
             LD_NN_A | LD_NN_B => {
                 let addr = self.fetch16();
                 let value = self.get_register(target);
-                let loc = self
-                    .mem
-                    .get_mut(usize::from(addr))
-                    .expect("address out of range");
-                *loc = value;
+                self.store(addr, value);
             }
             LD_R1R2 => {
                 let operand = self.fetch();
@@ -232,6 +229,11 @@ impl Cpu {
                 value = value.unbounded_shr(u32::from(shift));
                 self.set_register(target, value);
                 self.update_zero(value);
+            }
+            PUSH_A | PUSH_B => {
+                let value = self.get_register(target);
+                self.store(self.sp, value);
+                self.sp = self.sp.wrapping_sub(1);
             }
             SEC => self.carry = true,
             SUB_A | SUB_B => {
@@ -254,6 +256,19 @@ impl Cpu {
         true
     }
 
+    /// Stores `value` in memory at `addr`.
+    ///
+    /// # Panics
+    ///
+    /// * If `addr` is out of range.
+    pub fn store(&mut self, addr: u16, value: u8) {
+        let loc = self
+            .mem
+            .get_mut(usize::from(addr))
+            .expect("address out of range");
+        *loc = value;
+    }
+    
     /// Sets or clears the zero flag based on `value`.
     pub fn update_zero(&mut self, value: u8) {
         self.zero = value == 0;
@@ -731,5 +746,17 @@ mod tests {
         assert_eq_hex!(cpu.a, 0x01, "wrong A");
         assert_eq_hex!(cpu.b, 0x00, "wrong B");
         assert_eq!(cpu.zero, true, "zero not set");
+    }
+
+    #[test]
+    fn push_stores_register_to_address_in_sp_and_increments_sp() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[LD_A, 0x42, PUSH_A, LD_B, 0x99, PUSH_B, HALT])
+            .unwrap();
+        cpu.sp = 0x01FF;
+        cpu.run();
+        assert_eq_hex!(cpu.mem[0x01FF], 0x42, "wrong [0x01FF]");
+        assert_eq_hex!(cpu.mem[0x01FE], 0x99, "wrong [0x01FE]");
+        assert_eq_hex16!(cpu.sp, 0x01FD, "wrong SP");
     }
 }
