@@ -9,6 +9,7 @@ pub const BCS: u8 = 0xF3;
 pub const BEQ: u8 = 241;
 pub const BNE: u8 = 0xF2;
 pub const BRA: u8 = 240;
+pub const CALL: u8 = 0xF8;
 pub const CLC: u8 = 0x04;
 pub const CMP_A: u8 = 112;
 pub const CMP_B: u8 = 113;
@@ -117,6 +118,12 @@ impl Cpu {
         Ok(())
     }
 
+    /// Pushes `value` to the stack, updating SP.
+    pub fn push(&mut self, value: u8) {
+        self.store(self.sp, value);
+        self.sp = self.sp.wrapping_sub(1);
+    }
+    
     /// Runs the CPU until halted.
     pub fn run(&mut self) {
         while self.step() {}
@@ -182,6 +189,13 @@ impl Cpu {
                 let displacement = self.fetch();
                 self.branch(displacement);
             }
+            CALL => {
+                let addr = self.fetch16();
+                let [lo, hi] = self.pc.to_le_bytes();
+                self.push(hi);
+                self.push(lo);
+                self.pc = addr;
+            }
             CLC => self.carry = false,
             CMP_A | CMP_B => {
                 let operand = self.fetch();
@@ -240,8 +254,7 @@ impl Cpu {
             }
             PUSH_A | PUSH_B => {
                 let value = self.get_register(target);
-                self.store(self.sp, value);
-                self.sp = self.sp.wrapping_sub(1);
+                self.push(value);
             }
             SEC => self.carry = true,
             SUB_A | SUB_B => {
@@ -565,6 +578,18 @@ mod tests {
         cpu.load_program(&[JMP, 4, 0, HALT, HALT]).unwrap();
         cpu.run();
         assert_eq!(cpu.pc, 5, "wrong PC after run()");
+    }
+
+    #[test]
+    fn call_pushes_pc_and_jumps_to_address() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[CALL, 0x04, 0x01, HALT, HALT]).unwrap();
+        cpu.sp = 0x01FF;
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0105, "wrong PC");
+        assert_eq_hex!(cpu.mem[0x01FF], 0x01, "wrong [0x01FF]");
+        assert_eq_hex!(cpu.mem[0x01FE], 0x03, "wrong [0x01FE]");
+        assert_eq_hex16!(cpu.sp, 0x01FD, "wrong SP");
     }
 
     #[test]
