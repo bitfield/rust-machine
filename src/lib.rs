@@ -29,6 +29,7 @@ pub const POP_A: u8 = 0xE0;
 pub const POP_B: u8 = 0xE1;
 pub const PUSH_A: u8 = 0xD0;
 pub const PUSH_B: u8 = 0xD1;
+pub const RET: u8 = 0x07;
 pub const SEC: u8 = 0x03;
 pub const SUB_A: u8 = 0x60;
 pub const SUB_B: u8 = 0x61;
@@ -118,12 +119,19 @@ impl Cpu {
         Ok(())
     }
 
+    /// Pops the top value from the stack, updating SP.
+    pub fn pop(&mut self) -> u8 {
+        self.sp = self.sp.wrapping_add(1);
+        let addr = self.sp;
+        self.mem.get(usize::from(addr)).copied().unwrap_or_default()
+    }
+
     /// Pushes `value` to the stack, updating SP.
     pub fn push(&mut self, value: u8) {
         self.store(self.sp, value);
         self.sp = self.sp.wrapping_sub(1);
     }
-    
+
     /// Runs the CPU until halted.
     pub fn run(&mut self) {
         while self.step() {}
@@ -247,14 +255,17 @@ impl Cpu {
                 self.update_zero(value);
             }
             POP_A | POP_B => {
-                self.sp = self.sp.wrapping_add(1);
-                let addr = self.sp;
-                let value = self.mem.get(usize::from(addr)).copied().unwrap_or_default();
+                let value = self.pop();
                 self.set_register(target, value);
             }
             PUSH_A | PUSH_B => {
                 let value = self.get_register(target);
                 self.push(value);
+            }
+            RET => {
+                let addr_lo = self.pop();
+                let addr_hi = self.pop();
+                self.pc = u16::from_le_bytes([addr_lo, addr_hi]);
             }
             SEC => self.carry = true,
             SUB_A | SUB_B => {
@@ -590,6 +601,18 @@ mod tests {
         assert_eq_hex!(cpu.mem[0x01FF], 0x01, "wrong [0x01FF]");
         assert_eq_hex!(cpu.mem[0x01FE], 0x03, "wrong [0x01FE]");
         assert_eq_hex16!(cpu.sp, 0x01FD, "wrong SP");
+    }
+
+    #[test]
+    fn ret_jumps_to_address_from_stack() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[RET, HALT, HALT]).unwrap();
+        cpu.store(0x01FF, 0x01);
+        cpu.store(0x01FE, 0x02);
+        cpu.sp = 0x01FD;
+        cpu.run();
+        assert_eq_hex16!(cpu.pc, 0x0103, "wrong PC");
+        assert_eq_hex16!(cpu.sp, 0x01FF, "wrong SP");
     }
 
     #[test]
