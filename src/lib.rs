@@ -27,6 +27,7 @@ pub const LD_R1R2: u8 = 0x1E;
 pub const LSR: u8 = 0xC2;
 pub const POP_A: u8 = 0xE0;
 pub const POP_B: u8 = 0xE1;
+pub const POP_PS: u8 = 0xEC;
 pub const PUSH_A: u8 = 0xD0;
 pub const PUSH_B: u8 = 0xD1;
 pub const PUSH_PS: u8 = 0xDC;
@@ -258,6 +259,11 @@ impl Cpu {
             POP_A | POP_B => {
                 let value = self.pop();
                 self.set_register(target, value);
+            }
+            POP_PS => {
+                let value = self.pop();
+                self.zero = value & 0x02 != 0;
+                self.carry = value & 0x01 != 0;
             }
             PUSH_A | PUSH_B => {
                 let value = self.get_register(target);
@@ -851,6 +857,31 @@ mod tests {
         cpu.run();
         assert_eq_hex!(cpu.a, 0x99, "wrong A");
         assert_eq_hex!(cpu.b, 0x42, "wrong B");
+        assert_eq_hex16!(cpu.sp, 0x01FF, "wrong SP");
+    }
+
+    #[test]
+    fn pop_ps_restores_flag_state_from_stack() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[POP_PS, POP_PS, POP_PS, POP_PS, HALT])
+            .unwrap();
+        cpu.store(0x01FF, 0x00);
+        cpu.store(0x01FE, 0x01);
+        cpu.store(0x01FD, 0x02);
+        cpu.store(0x01FC, 0x03);
+        cpu.sp = 0x01FB;
+        cpu.step(); // PS=0x03
+        assert_eq!(cpu.zero, true, "zero not set");
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.step(); // PS=0x02
+        assert_eq!(cpu.zero, true, "zero not set");
+        assert_eq!(cpu.carry, false, "carry not cleared");
+        cpu.step(); // PS=0x01
+        assert_eq!(cpu.zero, false, "zero not cleared");
+        assert_eq!(cpu.carry, true, "carry not set");
+        cpu.step(); // PS=0x00
+        assert_eq!(cpu.zero, false, "zero not cleared");
+        assert_eq!(cpu.carry, false, "carry not cleared");
         assert_eq_hex16!(cpu.sp, 0x01FF, "wrong SP");
     }
 }
