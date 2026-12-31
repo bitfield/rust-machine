@@ -29,6 +29,7 @@ pub const POP_A: u8 = 0xE0;
 pub const POP_B: u8 = 0xE1;
 pub const PUSH_A: u8 = 0xD0;
 pub const PUSH_B: u8 = 0xD1;
+pub const PUSH_PS: u8 = 0xDC;
 pub const RET: u8 = 0x07;
 pub const SEC: u8 = 0x03;
 pub const SUB_A: u8 = 0x60;
@@ -260,6 +261,10 @@ impl Cpu {
             }
             PUSH_A | PUSH_B => {
                 let value = self.get_register(target);
+                self.push(value);
+            }
+            PUSH_PS => {
+                let value = (u8::from(self.zero) << 1) | u8::from(self.carry);
                 self.push(value);
             }
             RET => {
@@ -814,6 +819,26 @@ mod tests {
         assert_eq_hex!(cpu.mem[0x01FF], 0x42, "wrong [0x01FF]");
         assert_eq_hex!(cpu.mem[0x01FE], 0x99, "wrong [0x01FE]");
         assert_eq_hex16!(cpu.sp, 0x01FD, "wrong SP");
+    }
+
+    #[test]
+    fn push_ps_stores_flag_state_on_stack() {
+        let mut cpu = Cpu::default();
+        cpu.load_program(&[
+            PUSH_PS, // Z=0, C=0
+            SEC, PUSH_PS, // Z=0, C=1
+            LD_A, 0x00, PUSH_PS, // Z=1, C=1
+            CLC, PUSH_PS, // Z=1, C=0
+            HALT,
+        ])
+        .unwrap();
+        cpu.sp = 0x01FF;
+        cpu.run();
+        assert_eq_hex!(cpu.mem[0x01FF], 0x00, "wrong [0x01FF]");
+        assert_eq_hex!(cpu.mem[0x01FE], 0x01, "wrong [0x01FE]");
+        assert_eq_hex!(cpu.mem[0x01FD], 0x03, "wrong [0x01FD]");
+        assert_eq_hex!(cpu.mem[0x01FC], 0x02, "wrong [0x01FC]");
+        assert_eq_hex16!(cpu.sp, 0x01FB, "wrong SP");
     }
 
     #[test]
